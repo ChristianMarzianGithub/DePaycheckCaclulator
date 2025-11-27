@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DePaycheck Calculator</title>
+    <link rel="stylesheet" href="styles/style.css" />
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="src/calculation.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <h1>DePaycheck Calculator</h1>
+      <p>Berechne dein deutsches Nettogehalt mit allen relevanten Abzügen.</p>
+    </header>
+    <main class="layout">
+      <aside class="ad-space" aria-label="Linke Anzeigenfläche">
+        <div class="ad-placeholder">Google AdSense (links)</div>
+      </aside>
+      <section class="content" id="root"></section>
+      <aside class="ad-space" aria-label="Rechte Anzeigenfläche">
+        <div class="ad-placeholder">Google AdSense (rechts)</div>
+      </aside>
+    </main>
+    <footer class="site-footer">
+      <p>Dieses Tool ist eine vereinfachte Beispielrechnung und ersetzt keine steuerliche Beratung.</p>
+    </footer>
+
+    <script type="text/babel">
+      const { useState, useMemo } = React;
+
+      const states = [
+        "Baden-Württemberg",
+        "Bayern",
+        "Berlin",
+        "Brandenburg",
+        "Bremen",
+        "Hamburg",
+        "Hessen",
+        "Mecklenburg-Vorpommern",
+        "Niedersachsen",
+        "Nordrhein-Westfalen",
+        "Rheinland-Pfalz",
+        "Saarland",
+        "Sachsen",
+        "Sachsen-Anhalt",
+        "Schleswig-Holstein",
+        "Thüringen",
+      ];
+
+      function formatCurrency(value) {
+        return value.toLocaleString("de-DE", {
+          style: "currency",
+          currency: "EUR",
+          minimumFractionDigits: 2,
+        });
+      }
+
+      function NumberInput({ label, value, onChange, step = "0.01", min = "0", suffix, id }) {
+        return (
+          <label className="field">
+            <span>{label}</span>
+            <div className="input-with-suffix">
+              <input
+                id={id}
+                type="number"
+                min={min}
+                step={step}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                inputMode="decimal"
+              />
+              {suffix && <span className="suffix">{suffix}</span>}
+            </div>
+          </label>
+        );
+      }
+
+      function SelectField({ label, value, onChange, options, id }) {
+        return (
+          <label className="field">
+            <span>{label}</span>
+            <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+              {options.map((opt) => (
+                <option key={opt.value ?? opt} value={opt.value ?? opt}>
+                  {opt.label ?? opt}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
+      }
+
+      function ToggleField({ label, value, onChange, id }) {
+        return (
+          <label className="field toggle">
+            <span>{label}</span>
+            <input id={id} type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
+          </label>
+        );
+      }
+
+      function ResultRow({ label, value }) {
+        return (
+          <div className="result-row">
+            <span>{label}</span>
+            <strong>{formatCurrency(value)}</strong>
+          </div>
+        );
+      }
+
+      function Breakdown({ breakdown }) {
+        return (
+          <div className="card">
+            <h3>Abzüge pro Monat</h3>
+            <ResultRow label="Einkommensteuer" value={breakdown.incomeTax} />
+            <ResultRow label="Kirchensteuer" value={breakdown.churchTax} />
+            <ResultRow label="Krankenversicherung" value={breakdown.healthInsurance} />
+            <ResultRow label="Rentenversicherung" value={breakdown.pension} />
+            <ResultRow label="Arbeitslosenversicherung" value={breakdown.unemployment} />
+          </div>
+        );
+      }
+
+      function Summary({ result }) {
+        return (
+          <div className="summary">
+            <div className="card highlight">
+              <h3>Nettogehalt ({result.period === "yearly" ? "jährlich" : "monatlich"})</h3>
+              <ResultRow label="Netto im gewählten Zeitraum" value={result.periodNet} />
+              <ResultRow label="Netto pro Monat" value={result.monthlyNet} />
+            </div>
+            <div className="card">
+              <h3>Brutto & Zeitraum</h3>
+              <ResultRow label="Brutto pro Monat" value={result.monthlyGross} />
+              <div className="result-row">
+                <span>Abrechnungsjahr</span>
+                <strong>{result.year}</strong>
+              </div>
+            </div>
+            <Breakdown breakdown={result.breakdown} />
+          </div>
+        );
+      }
+
+      function NetPayCalculator() {
+        const [period, setPeriod] = useState("monthly");
+        const [grossPay, setGrossPay] = useState(4500);
+        const [benefit, setBenefit] = useState(0);
+        const [year, setYear] = useState(new Date().getFullYear());
+        const [allowance, setAllowance] = useState(12000);
+        const [taxClass, setTaxClass] = useState("I");
+        const [inChurch, setInChurch] = useState(false);
+        const [state, setState] = useState("Bayern");
+        const [age, setAge] = useState(30);
+        const [hasChildren, setHasChildren] = useState(false);
+        const [healthInsuranceType, setHealthInsuranceType] = useState("gesetzlich");
+        const [healthAdditionalRate, setHealthAdditionalRate] = useState(1.6);
+        const [pensionInsured, setPensionInsured] = useState(true);
+        const [unemploymentInsured, setUnemploymentInsured] = useState(true);
+
+        const result = useMemo(
+          () =>
+            window.calculateNetPay({
+              period,
+              grossPay: Number(grossPay),
+              benefit: Number(benefit),
+              year: Number(year),
+              taxFreeAllowanceAnnual: Number(allowance),
+              taxClass,
+              inChurch,
+              state,
+              age: Number(age),
+              hasChildren,
+              healthInsuranceType,
+              healthAdditionalRate: Number(healthAdditionalRate),
+              pensionInsured,
+              unemploymentInsured,
+            }),
+          [
+            period,
+            grossPay,
+            benefit,
+            year,
+            allowance,
+            taxClass,
+            inChurch,
+            state,
+            age,
+            hasChildren,
+            healthInsuranceType,
+            healthAdditionalRate,
+            pensionInsured,
+            unemploymentInsured,
+          ],
+        );
+
+        return (
+          <div className="calculator">
+            <div className="card">
+              <h2>Eingaben</h2>
+              <div className="grid">
+                <SelectField
+                  id="period"
+                  label="Abrechnungszeitraum"
+                  value={period}
+                  onChange={setPeriod}
+                  options={[
+                    { value: "monthly", label: "Monatlich" },
+                    { value: "yearly", label: "Jährlich" },
+                  ]}
+                />
+                <NumberInput
+                  id="gross"
+                  label="Bruttogehalt"
+                  value={grossPay}
+                  onChange={setGrossPay}
+                  step="100"
+                  suffix="€"
+                />
+                <NumberInput
+                  id="benefit"
+                  label="Geldwerter Vorteil"
+                  value={benefit}
+                  onChange={setBenefit}
+                  step="50"
+                  suffix="€"
+                />
+                <NumberInput
+                  id="allowance"
+                  label="Jährlicher Steuerfreibetrag"
+                  value={allowance}
+                  onChange={setAllowance}
+                  step="100"
+                  suffix="€"
+                />
+                <NumberInput
+                  id="year"
+                  label="Abrechnungsjahr"
+                  value={year}
+                  onChange={setYear}
+                  step="1"
+                  min="2020"
+                />
+                <NumberInput id="age" label="Alter" value={age} onChange={setAge} step="1" min="16" />
+                <SelectField
+                  id="taxClass"
+                  label="Steuerklasse"
+                  value={taxClass}
+                  onChange={setTaxClass}
+                  options={["I", "II", "III", "IV", "V", "VI"]}
+                />
+                <SelectField
+                  id="state"
+                  label="Bundesland"
+                  value={state}
+                  onChange={setState}
+                  options={states}
+                />
+                <SelectField
+                  id="health"
+                  label="Krankenversicherung"
+                  value={healthInsuranceType}
+                  onChange={setHealthInsuranceType}
+                  options={[
+                    { value: "gesetzlich", label: "Gesetzlich" },
+                    { value: "freiwillig", label: "Freiwillig gesetzlich" },
+                    { value: "privat", label: "Privat" },
+                  ]}
+                />
+                <NumberInput
+                  id="healthAdd"
+                  label="KV-Zusatzbeitrag in Prozent"
+                  value={healthAdditionalRate}
+                  onChange={setHealthAdditionalRate}
+                  step="0.1"
+                  suffix="%"
+                />
+                <SelectField
+                  id="pension"
+                  label="Rentenversicherung"
+                  value={pensionInsured ? "yes" : "no"}
+                  onChange={(val) => setPensionInsured(val === "yes")}
+                  options={[
+                    { value: "yes", label: "gesetzlich versichert" },
+                    { value: "no", label: "nicht versichert" },
+                  ]}
+                />
+                <SelectField
+                  id="unemployment"
+                  label="Arbeitslosenversicherung"
+                  value={unemploymentInsured ? "yes" : "no"}
+                  onChange={(val) => setUnemploymentInsured(val === "yes")}
+                  options={[
+                    { value: "yes", label: "gesetzlich versichert" },
+                    { value: "no", label: "nicht versichert" },
+                  ]}
+                />
+                <ToggleField id="church" label="In der Kirche" value={inChurch} onChange={setInChurch} />
+                <ToggleField id="children" label="Kinder" value={hasChildren} onChange={setHasChildren} />
+              </div>
+            </div>
+            <Summary result={result} />
+          </div>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<NetPayCalculator />);
+    </script>
+  </body>
+</html>

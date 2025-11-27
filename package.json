@@ -1,0 +1,11 @@
+{
+  "name": "depaycheckcalculator",
+  "version": "1.0.0",
+  "description": "Static React-based German net pay calculator",
+  "scripts": {
+    "test": "node --test",
+    "start": "python -m http.server 4173"
+  },
+  "author": "",
+  "license": "MIT"
+}
